@@ -1,0 +1,340 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickQuiz App | Online Quiz Platform</title>
+  <meta name="description" content="QuickQuiz App is a modern online quiz application to test your knowledge with instant scoring and result history tracking.">
+  <style>
+    /* ---------- GLOBAL ---------- */
+    body, html {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #333;
+    }
+
+    h1, h2, h3 {
+      margin: 10px 0;
+    }
+
+    .card {
+      width: 380px;
+      margin: 20px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+
+    input, select, textarea {
+      width: 90%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      width: 95%;
+      padding: 10px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 6px;
+      background: #667eea;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #5a67d8;
+    }
+
+    .link {
+      color: #667eea;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .hide { display: none; }
+
+    .dashboard {
+      width: 90%;
+      margin: 40px auto;
+    }
+
+    .card-box {
+      background: white;
+      color: black;
+      padding: 20px;
+      margin-top: 20px;
+      border-radius: 12px;
+    }
+
+    .option {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: none;
+      border-radius: 6px;
+      background: #eee;
+      cursor: pointer;
+      color: black;
+      text-align: left;
+      font-size: 15px;
+    }
+
+    .option:hover {
+      background: #c3dafe;
+      transform: scale(1.02);
+      transition: 0.2s;
+    }
+
+    .correct { background: #38a169; color: white; }
+    .wrong { background: #e53e3e; color: white; }
+
+    .timer { font-weight: bold; }
+
+    .history-item {
+      background: #f2f2f2;
+      padding: 8px;
+      margin: 6px 0;
+      border-radius: 5px;
+    }
+
+    /* ---------- SPLASH SCREEN ---------- */
+    #splashScreen {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: #667eea;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 32px;
+      font-weight: bold;
+      z-index: 9999;
+      flex-direction: column;
+    }
+
+    #splashLogo {
+      margin-bottom: 20px;
+      font-size: 48px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SPLASH SCREEN -->
+  <div id="splashScreen">
+    <div id="splashLogo">QuickQuiz</div>
+    <div>Loading...</div>
+  </div>
+
+  <!-- REGISTER PAGE -->
+  <div id="registerPage" class="card hide">
+    <h2>Create Account</h2>
+    <input id="regUser" placeholder="Username">
+    <input id="regPass" type="password" placeholder="Password">
+    <button onclick="register()">Register</button>
+    <p class="link" onclick="showLogin()">Already have an account? Login</p>
+  </div>
+
+  <!-- LOGIN PAGE -->
+  <div id="loginPage" class="card hide">
+    <h2>Login</h2>
+    <input id="loginUser" placeholder="Username">
+    <input id="loginPass" type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p id="loginError" style="color:red;"></p>
+    <p class="link" onclick="showRegister()">Create new account</p>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="dashboard hide">
+    <h1>Welcome, <span id="dashUser"></span> 👋</h1>
+    <div class="card-box">
+      <h3>Online Quiz</h3>
+      <button onclick="startQuiz()">Start Quiz</button>
+      <button style="background:#e53e3e" onclick="logout()">Logout</button>
+    </div>
+    <div class="card-box">
+      <h3>Result History</h3>
+      <div id="history"></div>
+    </div>
+  </div>
+
+  <!-- QUIZ PAGE -->
+  <div id="quizPage" class="card hide">
+    <h2 id="questionText"></h2>
+    <p class="timer">⏱ Time Left: <span id="timeText">10</span>s</p>
+    <div style="background:#ddd;height:8px;border-radius:5px;">
+      <div id="progressBar" style="height:8px;width:0%;background:#667eea;border-radius:5px;"></div>
+    </div>
+    <div id="optionsBox"></div>
+  </div>
+
+  <script>
+    /* ---------- SPLASH LOGIC ---------- */
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        document.getElementById("splashScreen").style.display = "none";
+        if (localStorage.getItem("loggedIn")) {
+          showDashboard();
+        } else {
+          showLogin();
+        }
+      }, 2000); // Splash visible for 2 seconds
+    });
+
+    /* ---------- AUTH ---------- */
+    function register() {
+      if (!regUser.value || !regPass.value) {
+        alert("Fill all fields");
+        return;
+      }
+      localStorage.setItem("user", JSON.stringify({ user: regUser.value, pass: regPass.value }));
+      alert("Account created successfully!");
+      showLogin();
+    }
+
+    function login() {
+      const saved = JSON.parse(localStorage.getItem("user"));
+      if (!saved) {
+        alert("Please register first");
+        return;
+      }
+      if (loginUser.value === saved.user && loginPass.value === saved.pass) {
+        localStorage.setItem("loggedIn", saved.user);
+        showDashboard();
+      } else {
+        loginError.textContent = "Invalid username or password";
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("loggedIn");
+      location.reload();
+    }
+
+    function showLogin() {
+      registerPage.classList.add("hide");
+      loginPage.classList.remove("hide");
+    }
+
+    function showRegister() {
+      loginPage.classList.add("hide");
+      registerPage.classList.remove("hide");
+    }
+
+    function showDashboard() {
+      registerPage.classList.add("hide");
+      loginPage.classList.add("hide");
+      dashboard.classList.remove("hide");
+      dashUser.textContent = localStorage.getItem("loggedIn");
+      loadHistory();
+    }
+
+    /* ---------- QUIZ ---------- */
+    const questions = [
+      { q: "HTML stands for?", o: ["Hyper Text Markup Language", "High Text", "None of these", "Hyper Tool ML"], a: 0 },
+      { q: "CSS is used for?", o: ["Logic", "Styling", "Database", "Hosting"], a: 1 },
+      { q: "JavaScript runs in?", o: ["Browser", "Compiler", "Server only", "Hardware"], a: 0 }
+    ];
+
+    let index = 0, score = 0, time = 10, timer;
+
+    function startQuiz() {
+      dashboard.classList.add("hide");
+      quizPage.classList.remove("hide");
+      index = 0;
+      score = 0;
+      showQuestion();
+    }
+
+    function showQuestion() {
+      clearInterval(timer);
+      updateProgress();
+      const q = questions[index];
+      questionText.textContent = q.q;
+      optionsBox.innerHTML = "";
+      time = 10;
+      timeText.textContent = time;
+
+      const labels = ["A", "B", "C", "D"];
+      q.o.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.innerHTML = `<b>${labels[i]}.</b> ${opt}`;
+        btn.className = "option";
+        btn.onclick = () => answer(i, btn);
+        optionsBox.appendChild(btn);
+      });
+
+      timer = setInterval(() => {
+        time--;
+        timeText.textContent = time;
+        if (time === 0) next();
+      }, 1000);
+    }
+
+    function answer(i, btn) {
+      clearInterval(timer);
+      document.querySelectorAll(".option").forEach(b => b.disabled = true);
+      if (i === questions[index].a) {
+        btn.classList.add("correct");
+        score++;
+      } else {
+        btn.classList.add("wrong");
+      }
+      setTimeout(next, 1000);
+    }
+
+    function next() {
+      index++;
+      if (index < questions.length) {
+        showQuestion();
+      } else {
+        saveResult();
+        quizPage.innerHTML = `
+          <h2>Quiz Completed 🎉</h2>
+          <h3>Your Score: ${score}/${questions.length}</h3>
+          <button onclick="location.reload()">Go to Dashboard</button>
+        `;
+      }
+    }
+
+    function updateProgress() {
+      progressBar.style.width = ((index + 1) / questions.length * 100) + "%";
+    }
+
+    /* ---------- RESULT HISTORY ---------- */
+    function saveResult() {
+      const historyData = JSON.parse(localStorage.getItem("history")) || [];
+      historyData.push({
+        date: new Date().toLocaleString(),
+        score: score + "/" + questions.length
+      });
+      localStorage.setItem("history", JSON.stringify(historyData));
+    }
+
+    function loadHistory() {
+      const historyData = JSON.parse(localStorage.getItem("history")) || [];
+      const historyDiv = document.getElementById("history");
+      historyDiv.innerHTML = historyData.length ? "" : "No attempts yet";
+
+      historyData.forEach(h => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.textContent = `${h.date} — Score: ${h.score}`;
+        historyDiv.appendChild(div);
+      });
+    }
+  </script>
+</body>
+</html>
+
